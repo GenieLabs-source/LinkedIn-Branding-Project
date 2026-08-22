@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { razorpay, PLANS, type PlanId } from "@/lib/razorpay";
+import { getRazorpay, PLANS, type PlanId } from "@/lib/razorpay";
 
 export async function POST(req: NextRequest) {
   const supabase = await createClient();
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const subscription = await razorpay.subscriptions.create({
+  const subscription = await getRazorpay().subscriptions.create({
     plan_id: plan.razorpayPlanId,
     quantity: 1,
     total_count: yearly ? 12 : 1,
