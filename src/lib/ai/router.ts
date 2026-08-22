@@ -13,7 +13,8 @@ export type AgentTask =
   | "competitor-analysis"
   | "repurpose"
   | "summarization"
-  | "structured-extraction";
+  | "structured-extraction"
+  | "profile-analysis";
 
 interface ModelConfig {
   id: string;
@@ -96,6 +97,14 @@ const MODELS: Record<AgentTask, ModelConfig> = {
     temperature: 0.1,
     costPer1MInput: 0.5,
     costPer1MOutput: 1.5,
+  },
+  "profile-analysis": {
+    id: "anthropic/claude-sonnet-4",
+    name: "Claude Sonnet 4",
+    maxTokens: 8192,
+    temperature: 0.5,
+    costPer1MInput: 3,
+    costPer1MOutput: 15,
   },
 };
 

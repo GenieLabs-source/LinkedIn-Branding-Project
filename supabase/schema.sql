@@ -19,7 +19,19 @@ create table public.profiles (
   content_pillars jsonb,
   content_plan jsonb,
   voice_samples text[],
+  voice_profile jsonb,
+  posting_schedule jsonb,
+  auto_publish boolean default false,
+  vacation_mode boolean default false,
+  linkedin_person_urn text,
   onboarding_completed boolean default false,
+  market_intelligence jsonb,
+  user_intelligence jsonb,
+  brand_identity jsonb,
+  anti_playbook jsonb,
+  content_psychology jsonb,
+  platform_playbook jsonb,
+  profile_analysis jsonb,
   created_at timestamptz default now()
 );
 
@@ -67,6 +79,11 @@ create table public.competitors (
   linkedin_raw_data jsonb,
   post_data jsonb,
   analysis jsonb,
+  format_performance jsonb,
+  best_posting_times jsonb,
+  top_posts jsonb,
+  content_gaps jsonb,
+  last_analyzed_at timestamptz,
   created_at timestamptz default now()
 );
 
@@ -192,6 +209,152 @@ create policy "Users can delete own assets"
   using (auth.uid() = user_id);
 
 create index idx_assets_user_id on public.assets(user_id);
+
+
+-- ============================================
+-- CONTENT CALENDAR
+-- ============================================
+create table public.content_calendar (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  post_id uuid references public.posts(id) on delete set null,
+  scheduled_date date not null,
+  scheduled_time text default '09:00',
+  bucket text,
+  format text,
+  brief jsonb,
+  research_backing jsonb,
+  status text default 'planned' check (status in ('planned', 'draft_ready', 'approved', 'scheduled', 'posted', 'skipped')),
+  format_rationale text,
+  created_at timestamptz default now()
+);
+
+alter table public.content_calendar enable row level security;
+
+create policy "Users can view own calendar" on public.content_calendar for select using (auth.uid() = user_id);
+create policy "Users can insert own calendar" on public.content_calendar for insert with check (auth.uid() = user_id);
+create policy "Users can update own calendar" on public.content_calendar for update using (auth.uid() = user_id);
+create policy "Users can delete own calendar" on public.content_calendar for delete using (auth.uid() = user_id);
+
+create index idx_calendar_user_date on public.content_calendar(user_id, scheduled_date);
+
+
+-- ============================================
+-- RESEARCH PACKS
+-- ============================================
+create table public.research_packs (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  search_queries text[],
+  results jsonb,
+  source_count integer default 0,
+  created_at timestamptz default now()
+);
+
+alter table public.research_packs enable row level security;
+
+create policy "Users can view own research" on public.research_packs for select using (auth.uid() = user_id);
+create policy "Users can insert own research" on public.research_packs for insert with check (auth.uid() = user_id);
+
+
+-- ============================================
+-- AGENT RUNS (audit trail)
+-- ============================================
+create table public.agent_runs (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  agent_name text not null,
+  phase text,
+  model_used text,
+  input_summary text,
+  output_summary text,
+  tokens_used integer,
+  cost_estimate numeric,
+  duration_ms integer,
+  status text default 'running' check (status in ('running', 'completed', 'failed')),
+  error text,
+  created_at timestamptz default now()
+);
+
+alter table public.agent_runs enable row level security;
+
+create policy "Users can view own runs" on public.agent_runs for select using (auth.uid() = user_id);
+create policy "Users can insert own runs" on public.agent_runs for insert with check (auth.uid() = user_id);
+create policy "Users can update own runs" on public.agent_runs for update using (auth.uid() = user_id);
+
+
+-- ============================================
+-- GROWTH SNAPSHOTS
+-- ============================================
+create table public.growth_snapshots (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  followers_count integer,
+  profile_views integer,
+  post_impressions integer,
+  engagement_rate numeric,
+  connection_count integer,
+  posts_published integer default 0,
+  snapshot_date date not null,
+  source text default 'manual' check (source in ('manual', 'linkedin_api', 'estimated')),
+  created_at timestamptz default now(),
+  unique (user_id, snapshot_date)
+);
+
+alter table public.growth_snapshots enable row level security;
+
+create policy "Users can view own snapshots" on public.growth_snapshots for select using (auth.uid() = user_id);
+create policy "Users can insert own snapshots" on public.growth_snapshots for insert with check (auth.uid() = user_id);
+
+
+-- ============================================
+-- ENGAGEMENT TASKS
+-- ============================================
+create table public.engagement_tasks (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  task_type text not null check (task_type in ('comment', 'connect', 'dm', 'engage', 'share', 'create', 'optimize')),
+  title text not null,
+  description text,
+  target_name text,
+  priority text default 'medium' check (priority in ('low', 'medium', 'high')),
+  completed boolean default false,
+  completed_at timestamptz,
+  due_date date not null,
+  recurring boolean default false,
+  created_at timestamptz default now()
+);
+
+alter table public.engagement_tasks enable row level security;
+
+create policy "Users can view own tasks" on public.engagement_tasks for select using (auth.uid() = user_id);
+create policy "Users can insert own tasks" on public.engagement_tasks for insert with check (auth.uid() = user_id);
+create policy "Users can update own tasks" on public.engagement_tasks for update using (auth.uid() = user_id);
+
+
+-- ============================================
+-- MILESTONES
+-- ============================================
+create table public.milestones (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references public.profiles(id) on delete cascade not null,
+  title text not null,
+  description text,
+  target_value integer,
+  current_value integer default 0,
+  metric_type text default 'custom' check (metric_type in ('followers', 'posts', 'engagement_rate', 'impressions', 'connections', 'custom')),
+  status text default 'pending' check (status in ('pending', 'in_progress', 'completed')),
+  target_date date,
+  completed_at timestamptz,
+  sort_order integer default 0,
+  created_at timestamptz default now()
+);
+
+alter table public.milestones enable row level security;
+
+create policy "Users can view own milestones" on public.milestones for select using (auth.uid() = user_id);
+create policy "Users can insert own milestones" on public.milestones for insert with check (auth.uid() = user_id);
+create policy "Users can update own milestones" on public.milestones for update using (auth.uid() = user_id);
 
 
 -- ============================================

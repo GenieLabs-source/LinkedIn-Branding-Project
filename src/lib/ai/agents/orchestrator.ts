@@ -1,11 +1,28 @@
 import { analyzeAllCompetitors } from "./competition-research";
-import { runStrategyAgent } from "./strategy";
+import {
+  runStrategyAgent,
+  type PositioningResult,
+  type BrandIdentity,
+  type AntiPlaybook,
+  type ContentPsychology,
+  type PlatformPlaybook,
+} from "./strategy";
 import { writeAndScore, type WriteScoreResult } from "./writer";
 import { repurposePost, type RepurposeOutput } from "./repurpose";
 import {
   generateVisualForPost,
   type VisualGenerationResult,
 } from "./visual";
+import {
+  runMarketIntelligence,
+  type MarketIntelligence,
+} from "./market-intelligence";
+import {
+  runUserIntelligence,
+  type UserIntelligence,
+} from "./user-intelligence";
+import { runProfileAnalysis } from "./profile-analysis";
+import type { ProfileDeepAnalysis } from "@/types";
 import type {
   VoiceProfile,
   ContentPillar,
@@ -44,6 +61,7 @@ export interface PipelineInput {
 
 export interface PipelineOutput {
   voiceProfile: VoiceProfile;
+  positioning: PositioningResult;
   pillars: ContentPillar[];
   research: ResearchResult[];
   calendar: Array<{
@@ -60,6 +78,13 @@ export interface PipelineOutput {
     repurposed: RepurposeOutput | null;
   }>;
   competitorIntel: AggregatedCompetitorIntel;
+  marketIntelligence: MarketIntelligence | null;
+  userIntelligence: UserIntelligence | null;
+  brandIdentity: BrandIdentity | null;
+  antiPlaybook: AntiPlaybook | null;
+  contentPsychology: ContentPsychology | null;
+  platformPlaybook: PlatformPlaybook | null;
+  profileAnalysis: ProfileDeepAnalysis | null;
 }
 
 export async function runFullPipeline(
@@ -68,23 +93,43 @@ export async function runFullPipeline(
 ): Promise<PipelineOutput> {
   const progress = onProgress || (() => {});
 
-  // ─── Layer 1: Competition Research ───
+  // ─── Layer 1: Competition Research + Market Intelligence + User Intelligence ───
   let competitorIntel: AggregatedCompetitorIntel;
+  let marketIntelligence: MarketIntelligence | null = null;
+  let userIntelligence: UserIntelligence | null = null;
+  let profileAnalysis: ProfileDeepAnalysis | null = null;
 
   if (input.skipCompetitorResearch && input.existingCompetitorIntel) {
     competitorIntel = input.existingCompetitorIntel;
     progress("competition", "Using existing competitor analysis");
   } else {
-    progress("competition", "Analyzing competitors...");
-    const compResult = await analyzeAllCompetitors(
-      input.competitorNames,
-      input.goal
-    );
+    progress("competition", "Analyzing competitors + market + user intelligence...");
+
+    const niche = (input.userProfile.industry as string) || input.goal;
+    const country = (input.userProfile.country as string) || "global";
+
+    const [compResult, marketResult, userResult, profileResult] = await Promise.all([
+      analyzeAllCompetitors(input.competitorNames, input.goal),
+      runMarketIntelligence({ niche, country, goal: input.goal }).catch(() => null),
+      runUserIntelligence({
+        userProfile: input.userProfile,
+        userPosts: input.userPosts,
+        goal: input.goal,
+      }).catch(() => null),
+      runProfileAnalysis({
+        userProfile: input.userProfile,
+        userPosts: input.userPosts,
+      }).catch(() => null),
+    ]);
+
     competitorIntel = compResult.aggregated;
+    marketIntelligence = marketResult;
+    userIntelligence = userResult;
+    profileAnalysis = profileResult;
     progress("competition", `Analyzed ${compResult.competitors.length} competitors`);
   }
 
-  // ─── Layer 2: Strategy Agent (all phases) ───
+  // ─── Layer 2: Strategy Agent (all phases including D2/D3/D4) ───
   progress("strategy", "Building voice profile...");
   const strategyResult = await runStrategyAgent({
     userProfile: input.userProfile,
@@ -92,6 +137,19 @@ export async function runFullPipeline(
     goal: input.goal,
     competitorIntel,
     postingSchedule: input.postingSchedule,
+    marketIntel: marketIntelligence
+      ? {
+          audience_portrait: marketIntelligence.audience_portrait,
+          market_gaps: marketIntelligence.market_gaps,
+          trend_radar: marketIntelligence.trend_radar,
+        }
+      : undefined,
+    userIntel: userIntelligence
+      ? {
+          credibility: userIntelligence.credibility_audit,
+          positioning_gaps: userIntelligence.positioning_gap_analysis,
+        }
+      : undefined,
   });
 
   progress("strategy", `Generated ${strategyResult.calendar.entries.length} calendar entries`);
@@ -162,6 +220,7 @@ export async function runFullPipeline(
 
   return {
     voiceProfile: strategyResult.voiceProfile,
+    positioning: strategyResult.positioning,
     pillars: strategyResult.pillars,
     research: strategyResult.research,
     calendar: strategyResult.calendar.entries.map((e) => ({
@@ -172,6 +231,13 @@ export async function runFullPipeline(
     })),
     posts,
     competitorIntel,
+    marketIntelligence,
+    userIntelligence,
+    brandIdentity: strategyResult.brandIdentity,
+    antiPlaybook: strategyResult.antiPlaybook,
+    contentPsychology: strategyResult.contentPsychology,
+    platformPlaybook: strategyResult.platformPlaybook,
+    profileAnalysis,
   };
 }
 

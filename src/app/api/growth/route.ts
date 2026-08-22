@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
   if (type === "post-performance") {
     const { data, error } = await supabase
       .from("posts")
-      .select("id, title, content, format, score, engagement_data, posted_at, created_at, image_url")
+      .select("id, title, content, format, score, status, engagement_data, posted_at, created_at, image_url")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(20);
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
       .order("sort_order", { ascending: true }),
     supabase
       .from("posts")
-      .select("id, title, content, format, score, engagement_data, posted_at, created_at")
+      .select("id, title, content, format, score, status, engagement_data, posted_at, created_at")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(10),

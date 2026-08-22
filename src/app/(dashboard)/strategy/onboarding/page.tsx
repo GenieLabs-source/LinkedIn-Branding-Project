@@ -60,16 +60,57 @@ export default function OnboardingPage() {
   const [country, setCountry] = useState("");
   const [suggestedCompetitors, setSuggestedCompetitors] = useState<SuggestedCompetitor[]>([]);
   const [manualName, setManualName] = useState("");
+  const [fetchingProfile, setFetchingProfile] = useState(false);
+  const [profileFetched, setProfileFetched] = useState(false);
+  const [profileSummary, setProfileSummary] = useState<{
+    full_name: string;
+    headline: string;
+    experience_count: number;
+    skills_count: number;
+    posts_fetched: number;
+    follower_count: number;
+    recommendations_count: number;
+  } | null>(null);
 
   function isValidLinkedInUrl(url: string) {
     return url.includes("linkedin.com/in/");
   }
 
   function canProceed() {
-    if (step === 0) return isValidLinkedInUrl(linkedinUrl);
+    if (step === 0) return isValidLinkedInUrl(linkedinUrl) && profileFetched;
     if (step === 1) return goal.trim().length >= 10;
     if (step === 2) return suggestedCompetitors.some((c) => c.selected);
     return false;
+  }
+
+  async function fetchProfile() {
+    if (!isValidLinkedInUrl(linkedinUrl)) return;
+    setFetchingProfile(true);
+    setProfileFetched(false);
+    setProfileSummary(null);
+
+    try {
+      const res = await fetch("/api/linkedin/fetch-profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ linkedinUrl }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to fetch profile");
+      }
+
+      const data = await res.json();
+      setProfileFetched(true);
+      setProfileSummary(data.profile);
+      toast.success(`Profile loaded: ${data.profile.full_name}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not fetch profile. You can continue manually.");
+      setProfileFetched(true);
+    } finally {
+      setFetchingProfile(false);
+    }
   }
 
   async function findCompetitors() {
@@ -144,13 +185,15 @@ export default function OnboardingPage() {
       const selectedCompetitors = suggestedCompetitors.filter((c) => c.selected);
       const competitorNames = selectedCompetitors.map((c) => c.name);
 
+      const profileUpdate: Record<string, unknown> = {
+        id: user.id,
+        linkedin_url: linkedinUrl,
+        full_name: profileSummary?.full_name || user.user_metadata?.full_name || null,
+      };
+
       const { error: profileError } = await supabase
         .from("profiles")
-        .upsert({
-          id: user.id,
-          linkedin_url: linkedinUrl,
-          full_name: user.user_metadata?.full_name || null,
-        });
+        .upsert(profileUpdate);
 
       if (profileError) throw profileError;
 
@@ -248,18 +291,78 @@ export default function OnboardingPage() {
           </CardHeader>
           <CardContent className="space-y-4">
             {step === 0 && (
-              <div className="space-y-2">
-                <Label htmlFor="linkedin-url">LinkedIn Profile URL</Label>
-                <Input
-                  id="linkedin-url"
-                  placeholder="https://linkedin.com/in/your-profile"
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                />
-                {linkedinUrl && !isValidLinkedInUrl(linkedinUrl) && (
-                  <p className="text-xs text-destructive">
-                    Please enter a valid LinkedIn profile URL (e.g., linkedin.com/in/username)
-                  </p>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="linkedin-url">LinkedIn Profile URL</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="linkedin-url"
+                      placeholder="https://linkedin.com/in/your-profile"
+                      value={linkedinUrl}
+                      onChange={(e) => {
+                        setLinkedinUrl(e.target.value);
+                        setProfileFetched(false);
+                        setProfileSummary(null);
+                      }}
+                      disabled={fetchingProfile}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={fetchProfile}
+                      disabled={!isValidLinkedInUrl(linkedinUrl) || fetchingProfile}
+                      className="shrink-0"
+                    >
+                      {fetchingProfile ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Search className="h-4 w-4" />
+                      )}
+                      <span className="ml-1.5">
+                        {fetchingProfile ? "Fetching..." : "Fetch Profile"}
+                      </span>
+                    </Button>
+                  </div>
+                  {linkedinUrl && !isValidLinkedInUrl(linkedinUrl) && (
+                    <p className="text-xs text-destructive">
+                      Please enter a valid LinkedIn profile URL (e.g., linkedin.com/in/username)
+                    </p>
+                  )}
+                </div>
+
+                {fetchingProfile && (
+                  <div className="flex items-center gap-3 rounded-lg border border-primary/20 bg-primary/5 p-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                    <div>
+                      <p className="text-sm font-medium">Fetching your LinkedIn data...</p>
+                      <p className="text-xs text-muted-foreground">
+                        Banner, photo, headline, about, experience, education, skills, posts, recommendations, and more
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {profileSummary && (
+                  <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-800 dark:bg-green-950">
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 text-green-600" />
+                      <div className="space-y-1.5">
+                        <p className="text-sm font-medium text-green-900 dark:text-green-100">
+                          {profileSummary.full_name}
+                        </p>
+                        <p className="text-xs text-green-700 dark:text-green-300 line-clamp-2">
+                          {profileSummary.headline}
+                        </p>
+                        <div className="flex flex-wrap gap-3 text-xs text-green-600 dark:text-green-400">
+                          <span>{profileSummary.follower_count.toLocaleString()} followers</span>
+                          <span>{profileSummary.experience_count} experiences</span>
+                          <span>{profileSummary.skills_count} skills</span>
+                          <span>{profileSummary.posts_fetched} posts loaded</span>
+                          <span>{profileSummary.recommendations_count || 0} recommendations</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -386,7 +489,7 @@ export default function OnboardingPage() {
           </Button>
 
           {step === 0 && (
-            <Button onClick={() => setStep(1)} disabled={!canProceed()}>
+            <Button onClick={() => setStep(1)} disabled={!canProceed() || fetchingProfile}>
               Next
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>

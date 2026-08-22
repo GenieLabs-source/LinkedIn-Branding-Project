@@ -77,6 +77,7 @@ interface PostPerf {
   content: string;
   format: string;
   score: number | null;
+  status: string;
   engagement_data: Record<string, unknown> | null;
   posted_at: string | null;
   created_at: string;
@@ -227,14 +228,16 @@ export default function GrowthPage() {
           </p>
         </div>
         <Dialog open={showSnapshotDialog} onOpenChange={setShowSnapshotDialog}>
-          <DialogTrigger asChild>
-            <Button
-              className="text-white text-sm font-medium rounded-lg shadow-md"
-              style={{ background: "#8C57FF", boxShadow: "0 2px 6px rgba(140, 87, 255, 0.4)" }}
-            >
-              <Plus className="mr-1.5 h-4 w-4" />
-              Log Today&apos;s Metrics
-            </Button>
+          <DialogTrigger
+            render={
+              <Button
+                className="text-white text-sm font-medium rounded-lg shadow-md"
+                style={{ background: "#8C57FF", boxShadow: "0 2px 6px rgba(140, 87, 255, 0.4)" }}
+              />
+            }
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            Log Today&apos;s Metrics
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
@@ -271,6 +274,19 @@ export default function GrowthPage() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {/* No metrics hint */}
+      {!latestSnapshot && (
+        <div
+          className="rounded-xl p-4 flex items-center gap-3"
+          style={{ background: "rgba(140, 87, 255, 0.06)", border: "1px solid rgba(140, 87, 255, 0.15)" }}
+        >
+          <BarChart3 className="h-5 w-5 shrink-0" style={{ color: "#8C57FF" }} />
+          <p className="text-sm" style={{ color: "#3A3541AD" }}>
+            No metrics logged yet. Click <strong>Log Today&apos;s Metrics</strong> to manually enter your LinkedIn stats, or connect LinkedIn API for automatic tracking.
+          </p>
+        </div>
+      )}
 
       {/* Stats Cards */}
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -351,11 +367,13 @@ export default function GrowthPage() {
               <h2 className="text-base font-semibold" style={{ color: "#3A3541DE" }}>Goal Roadmap</h2>
             </div>
             <Dialog open={showMilestoneDialog} onOpenChange={setShowMilestoneDialog}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-8 text-xs" style={{ color: "#8C57FF" }}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Add Goal
-                </Button>
+              <DialogTrigger
+                render={
+                  <Button variant="ghost" size="sm" className="h-8 text-xs" style={{ color: "#8C57FF" }} />
+                }
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add Goal
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -377,7 +395,7 @@ export default function GrowthPage() {
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-sm">Metric</Label>
-                      <Select value={milestoneForm.metric_type} onValueChange={(v) => setMilestoneForm({ ...milestoneForm, metric_type: v })}>
+                      <Select value={milestoneForm.metric_type} onValueChange={(v) => v && setMilestoneForm({ ...milestoneForm, metric_type: v })}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           {Object.entries(metricTypeLabels).map(([k, v]) => (
@@ -460,11 +478,13 @@ export default function GrowthPage() {
               <h2 className="text-base font-semibold" style={{ color: "#3A3541DE" }}>Engagement Actions</h2>
             </div>
             <Dialog open={showTaskDialog} onOpenChange={setShowTaskDialog}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-8 text-xs" style={{ color: "#8C57FF" }}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Add Task
-                </Button>
+              <DialogTrigger
+                render={
+                  <Button variant="ghost" size="sm" className="h-8 text-xs" style={{ color: "#8C57FF" }} />
+                }
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add Task
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
@@ -473,7 +493,7 @@ export default function GrowthPage() {
                 <div className="space-y-4 pt-2">
                   <div className="space-y-1.5">
                     <Label className="text-sm">Type</Label>
-                    <Select value={taskForm.task_type} onValueChange={(v) => setTaskForm({ ...taskForm, task_type: v })}>
+                    <Select value={taskForm.task_type} onValueChange={(v) => v && setTaskForm({ ...taskForm, task_type: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {Object.entries(taskTypeLabels).map(([k, v]) => (
@@ -492,7 +512,7 @@ export default function GrowthPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-sm">Priority</Label>
-                    <Select value={taskForm.priority} onValueChange={(v) => setTaskForm({ ...taskForm, priority: v })}>
+                    <Select value={taskForm.priority} onValueChange={(v) => v && setTaskForm({ ...taskForm, priority: v })}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="high">High</SelectItem>
@@ -580,12 +600,15 @@ export default function GrowthPage() {
         className="rounded-xl bg-white p-6"
         style={{ border: "1px solid rgba(58, 53, 65, 0.08)", boxShadow: "0 2px 9px rgba(58, 53, 65, 0.04)" }}
       >
-        <h2 className="text-base font-semibold mb-5" style={{ color: "#3A3541DE" }}>Post Performance</h2>
+        <h2 className="text-base font-semibold mb-1" style={{ color: "#3A3541DE" }}>Content Drafts</h2>
+        <p className="text-xs mb-5" style={{ color: "#3A354180" }}>
+          AI-generated drafts — publish them from the Content page to track real performance
+        </p>
         {posts.length === 0 ? (
           <div className="text-center py-8">
             <BarChart3 className="mx-auto h-10 w-10 mb-3" style={{ color: "#3A354140" }} />
             <p className="text-sm" style={{ color: "#3A3541AD" }}>No posts yet</p>
-            <p className="text-xs mt-1" style={{ color: "#3A354180" }}>Generate posts from the Calendar to see performance here</p>
+            <p className="text-xs mt-1" style={{ color: "#3A354180" }}>Generate posts from the Calendar to see them here</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -595,50 +618,65 @@ export default function GrowthPage() {
                   <th className="text-left font-semibold pb-3 pr-4 text-xs uppercase tracking-wider" style={{ color: "#3A354180" }}>Post</th>
                   <th className="text-left font-semibold pb-3 pr-4 text-xs uppercase tracking-wider" style={{ color: "#3A354180" }}>Format</th>
                   <th className="text-left font-semibold pb-3 pr-4 text-xs uppercase tracking-wider" style={{ color: "#3A354180" }}>Score</th>
+                  <th className="text-left font-semibold pb-3 pr-4 text-xs uppercase tracking-wider" style={{ color: "#3A354180" }}>Status</th>
                   <th className="text-left font-semibold pb-3 text-xs uppercase tracking-wider" style={{ color: "#3A354180" }}>Date</th>
                 </tr>
               </thead>
               <tbody>
-                {posts.map((post) => (
-                  <tr key={post.id} style={{ borderBottom: "1px solid rgba(58, 53, 65, 0.04)" }}>
-                    <td className="py-3 pr-4 max-w-[300px]">
-                      <p className="truncate font-medium" style={{ color: "#3A3541DE" }}>
-                        {post.title || post.content.slice(0, 60)}
-                      </p>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <span
-                        className="text-xs font-medium px-2.5 py-1 rounded-full capitalize"
-                        style={{
-                          background: post.format === "image" ? "rgba(22, 177, 255, 0.08)" :
-                                     post.format === "carousel" ? "rgba(140, 87, 255, 0.08)" :
-                                     post.format === "reel" ? "rgba(255, 76, 81, 0.08)" :
-                                     "rgba(86, 202, 0, 0.08)",
-                          color: post.format === "image" ? "#16B1FF" :
-                                 post.format === "carousel" ? "#8C57FF" :
-                                 post.format === "reel" ? "#FF4C51" :
-                                 "#56CA00",
-                        }}
-                      >
-                        {post.format}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4">
-                      {post.score !== null ? (
-                        <span className="font-semibold" style={{ color: post.score >= 7 ? "#56CA00" : post.score >= 5 ? "#FFB400" : "#FF4C51" }}>
-                          {post.score}/10
+                {posts.map((post) => {
+                  const isPosted = post.status === "posted";
+                  return (
+                    <tr key={post.id} style={{ borderBottom: "1px solid rgba(58, 53, 65, 0.04)" }}>
+                      <td className="py-3 pr-4 max-w-[300px]">
+                        <p className="truncate font-medium" style={{ color: "#3A3541DE" }}>
+                          {post.title || post.content.slice(0, 60)}
+                        </p>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <span
+                          className="text-xs font-medium px-2.5 py-1 rounded-full capitalize"
+                          style={{
+                            background: post.format === "image" ? "rgba(22, 177, 255, 0.08)" :
+                                       post.format === "carousel" ? "rgba(140, 87, 255, 0.08)" :
+                                       post.format === "reel" ? "rgba(255, 76, 81, 0.08)" :
+                                       "rgba(86, 202, 0, 0.08)",
+                            color: post.format === "image" ? "#16B1FF" :
+                                   post.format === "carousel" ? "#8C57FF" :
+                                   post.format === "reel" ? "#FF4C51" :
+                                   "#56CA00",
+                          }}
+                        >
+                          {post.format}
                         </span>
-                      ) : (
-                        <span style={{ color: "#3A354180" }}>—</span>
-                      )}
-                    </td>
-                    <td className="py-3">
-                      <span style={{ color: "#3A354180" }}>
-                        {new Date(post.created_at).toLocaleDateString()}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3 pr-4">
+                        {post.score !== null ? (
+                          <span className="font-semibold" style={{ color: post.score >= 7 ? "#56CA00" : post.score >= 5 ? "#FFB400" : "#FF4C51" }}>
+                            {post.score}/10
+                          </span>
+                        ) : (
+                          <span style={{ color: "#3A354180" }}>—</span>
+                        )}
+                      </td>
+                      <td className="py-3 pr-4">
+                        <span
+                          className="text-xs font-medium px-2.5 py-1 rounded-full capitalize"
+                          style={{
+                            background: isPosted ? "rgba(86, 202, 0, 0.08)" : "rgba(255, 180, 0, 0.08)",
+                            color: isPosted ? "#56CA00" : "#FFB400",
+                          }}
+                        >
+                          {post.status || "draft"}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <span style={{ color: "#3A354180" }}>
+                          {new Date(post.created_at).toLocaleDateString()}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

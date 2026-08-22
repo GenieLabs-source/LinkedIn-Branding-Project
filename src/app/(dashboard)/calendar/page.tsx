@@ -1000,7 +1000,7 @@ function EntryDetailDialog({
               <Select
                 value={entry.status}
                 onValueChange={(v) =>
-                  onStatusChange(entry.id, v as CalendarStatus)
+                  v && onStatusChange(entry.id, v as CalendarStatus)
                 }
               >
                 <SelectTrigger className="h-8 w-[140px] text-xs">

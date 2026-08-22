@@ -32,11 +32,18 @@ export async function POST(request: Request) {
       .eq("id", user.id)
       .single();
 
-    const userProfile = (profile?.linkedin_raw_data as Record<string, unknown>) || {
-      full_name: profile?.full_name || user.user_metadata?.full_name || "User",
-      headline: profile?.linkedin_headline || "",
-      summary: profile?.linkedin_about || "",
-    };
+    // Use rich profile data (from Firecrawl) if available, otherwise fall back to basic fields
+    const rawData = profile?.linkedin_raw_data as Record<string, unknown> | null;
+    const hasRichData = rawData && (rawData as { fetched_at?: string }).fetched_at;
+
+    const userProfile = hasRichData
+      ? rawData
+      : {
+          full_name: profile?.full_name || user.user_metadata?.full_name || "User",
+          headline: profile?.linkedin_headline || "",
+          summary: profile?.linkedin_about || "",
+          linkedin_url: profile?.linkedin_url || "",
+        };
 
     const userPosts: string[] = (profile?.voice_samples as string[]) || [];
 
@@ -75,32 +82,65 @@ export async function POST(request: Request) {
       postingSchedule,
     });
 
-    // Save voice profile
+    // Save voice profile, positioning, pillars, content plan, and extended strategy data
+    const profileUpdate: Record<string, unknown> = {
+      voice_profile: result.voiceProfile,
+      positioning_doc: {
+        positioning_statement: result.positioning.positioning_statement,
+        tagline: result.positioning.tagline,
+        target_audience: result.positioning.target_audience,
+        differentiation: result.positioning.differentiation,
+        content_mix: result.positioning.content_mix,
+        manual_actions: result.positioning.manual_actions || [],
+        automated_actions: result.positioning.automated_actions || [],
+      },
+      content_pillars: result.pillars,
+      content_plan: {
+        four_week_plan: [
+          {
+            week: 1,
+            theme: "AI-generated content plan",
+            posts: result.calendar.map((c) => ({
+              day: c.day,
+              pillar: c.brief.pillar,
+              type: c.brief.angle,
+              format: c.format,
+              topic: c.brief.topic,
+              hook_idea: c.brief.hook_direction,
+              why: c.format_rationale,
+              research_source: "",
+              format_rationale: c.format_rationale,
+            })),
+          },
+        ],
+      },
+    };
+
+    if (result.marketIntelligence) {
+      profileUpdate.market_intelligence = result.marketIntelligence;
+    }
+    if (result.userIntelligence) {
+      profileUpdate.user_intelligence = result.userIntelligence;
+    }
+    if (result.brandIdentity) {
+      profileUpdate.brand_identity = result.brandIdentity;
+    }
+    if (result.antiPlaybook) {
+      profileUpdate.anti_playbook = result.antiPlaybook;
+    }
+    if (result.contentPsychology) {
+      profileUpdate.content_psychology = result.contentPsychology;
+    }
+    if (result.platformPlaybook) {
+      profileUpdate.platform_playbook = result.platformPlaybook;
+    }
+    if (result.profileAnalysis) {
+      profileUpdate.profile_analysis = result.profileAnalysis;
+    }
+
     await supabase
       .from("profiles")
-      .update({
-        voice_profile: result.voiceProfile,
-        content_pillars: result.pillars,
-        content_plan: {
-          four_week_plan: [
-            {
-              week: 1,
-              theme: "AI-generated content plan",
-              posts: result.calendar.map((c) => ({
-                day: c.day,
-                pillar: c.brief.pillar,
-                type: c.brief.angle,
-                format: c.format,
-                topic: c.brief.topic,
-                hook_idea: c.brief.hook_direction,
-                why: c.format_rationale,
-                research_source: "",
-                format_rationale: c.format_rationale,
-              })),
-            },
-          ],
-        },
-      })
+      .update(profileUpdate)
       .eq("id", user.id);
 
     // Save research pack
@@ -111,23 +151,49 @@ export async function POST(request: Request) {
       source_count: result.research.length,
     });
 
-    // Save calendar entries
+    // Save calendar entries — assign one entry per enabled day
     const today = new Date();
     const dayMap: Record<string, number> = {
-      monday: 1, tuesday: 2, wednesday: 3, thursday: 4,
-      friday: 5, saturday: 6, sunday: 0,
+      sunday: 0, monday: 1, tuesday: 2, wednesday: 3,
+      thursday: 4, friday: 5, saturday: 6,
     };
 
-    for (const entry of result.calendar) {
-      const targetDay = dayMap[entry.day.toLowerCase()] ?? 1;
-      const currentDay = today.getDay();
-      const daysUntil = (targetDay - currentDay + 7) % 7 || 7;
-      const scheduledDate = new Date(today);
-      scheduledDate.setDate(today.getDate() + daysUntil);
+    const enabledDays = postingSchedule
+      .filter((d) => d.enabled)
+      .sort((a, b) => (dayMap[a.day] ?? 0) - (dayMap[b.day] ?? 0));
 
+    // Deduplicate AI entries: keep only one entry per day name
+    const seenDays = new Set<string>();
+    const deduped = result.calendar.filter((entry) => {
+      const day = entry.day.toLowerCase();
+      if (seenDays.has(day)) return false;
+      seenDays.add(day);
+      return true;
+    });
+
+    // Build the list of next N enabled dates starting from tomorrow
+    function getNextEnabledDates(count: number): Date[] {
+      const dates: Date[] = [];
+      const cursor = new Date(today);
+      cursor.setDate(cursor.getDate() + 1);
+      while (dates.length < count) {
+        const dayName = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][cursor.getDay()];
+        if (enabledDays.some((d) => d.day === dayName)) {
+          dates.push(new Date(cursor));
+        }
+        cursor.setDate(cursor.getDate() + 1);
+        if (dates.length === 0 && cursor.getTime() - today.getTime() > 14 * 86400000) break;
+      }
+      return dates;
+    }
+
+    const scheduleDates = getNextEnabledDates(deduped.length);
+
+    for (let i = 0; i < deduped.length && i < scheduleDates.length; i++) {
+      const entry = deduped[i];
       await supabase.from("content_calendar").insert({
         user_id: user.id,
-        scheduled_date: scheduledDate.toISOString().split("T")[0],
+        scheduled_date: scheduleDates[i].toISOString().split("T")[0],
         bucket: entry.brief.pillar,
         format: entry.format,
         brief: entry.brief,

@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   Card,
   CardContent,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import Script from "next/script";
 import {
   Tooltip,
   TooltipContent,
@@ -199,12 +202,71 @@ const PLANS = [
   },
 ];
 
+const PLAN_IDS: Record<string, string> = {
+  Free: "free",
+  Creator: "creator",
+  Pro: "pro",
+  Scale: "scale",
+};
+
 export default function PricingPage() {
   const [yearly, setYearly] = useState(false);
   const [showCosts, setShowCosts] = useState(false);
+  const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
+
+  const handleSubscribe = useCallback(
+    async (planName: string) => {
+      const planId = PLAN_IDS[planName];
+      if (!planId || planId === "free") return;
+
+      if (planId === "scale") {
+        window.location.href = "mailto:prajesh@genielabs.co?subject=ContentEngine Scale Plan";
+        return;
+      }
+
+      setLoadingPlan(planName);
+      try {
+        const res = await fetch("/api/razorpay/create-subscription", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ planId, yearly }),
+        });
+
+        const data = await res.json();
+        if (data.subscriptionId) {
+          const options = {
+            key: data.razorpayKeyId,
+            subscription_id: data.subscriptionId,
+            name: data.name,
+            description: data.description,
+            prefill: data.prefill,
+            theme: { color: "#8C57FF" },
+            handler: () => {
+              toast.success("Subscription activated!");
+              window.location.reload();
+            },
+            modal: {
+              ondismiss: () => setLoadingPlan(null),
+            },
+          };
+
+          const rzp = new (window as unknown as Record<string, unknown> & { Razorpay: new (opts: typeof options) => { open: () => void } }).Razorpay(options);
+          rzp.open();
+        } else {
+          toast.error(data.error || "Failed to create subscription");
+        }
+      } catch {
+        toast.error("Something went wrong. Try again.");
+      } finally {
+        setLoadingPlan(null);
+      }
+    },
+    [yearly]
+  );
 
   return (
     <TooltipProvider>
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
       <div className="space-y-8">
         {/* Header */}
         <div>
@@ -306,8 +368,15 @@ export default function PricingPage() {
                       !plan.highlighted && "variant-outline"
                     )}
                     variant={plan.highlighted ? "default" : "outline"}
+                    onClick={() => handleSubscribe(plan.name)}
+                    disabled={
+                      plan.monthlyPrice === 0 || loadingPlan === plan.name
+                    }
                   >
-                    {plan.cta}
+                    {loadingPlan === plan.name ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    {plan.monthlyPrice === 0 ? "Current Plan" : plan.cta}
                   </Button>
                 </CardContent>
               </Card>

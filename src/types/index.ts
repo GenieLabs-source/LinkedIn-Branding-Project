@@ -20,6 +20,13 @@ export interface Profile {
   vacation_mode: boolean;
   linkedin_person_urn: string | null;
   onboarding_completed: boolean;
+  market_intelligence: Record<string, unknown> | null;
+  user_intelligence: Record<string, unknown> | null;
+  brand_identity: Record<string, unknown> | null;
+  anti_playbook: Record<string, unknown> | null;
+  content_psychology: Record<string, unknown> | null;
+  platform_playbook: Record<string, unknown> | null;
+  profile_analysis: Record<string, unknown> | null;
   created_at: string;
 }
 
@@ -364,10 +371,207 @@ export interface Milestone {
 }
 
 // ============================================
+// MARKET INTELLIGENCE
+// ============================================
+
+export interface MarketSizing {
+  tam: { value: string; description: string };
+  sam: { value: string; description: string };
+  som: { value: string; description: string };
+  maturity: "early_growth" | "growing" | "peak_saturation" | "declining";
+  maturity_rationale: string;
+  yoy_growth: string;
+}
+
+export interface PlatformDistribution {
+  platforms: Array<{
+    name: string;
+    audience_percentage: number;
+    dominant_format: string;
+    algorithm_signal: string;
+  }>;
+  primary_recommendation: string;
+  secondary_recommendation: string;
+  cross_posting_roi: "worth_it" | "marginal" | "redundant";
+}
+
+export interface AudiencePortrait {
+  demographics: {
+    job_titles: string[];
+    seniority_levels: string[];
+    company_sizes: string[];
+    top_geographies: string[];
+    industries: string[];
+  };
+  behavioral: {
+    preferred_formats: string[];
+    activity_windows: Array<{ day: string; peak_hours: string }>;
+    language_register: string;
+    content_depth_preference: string;
+  };
+  pain_points: string[];
+  aspirations: string[];
+  content_requests: string[];
+}
+
+export interface MarketGap {
+  type: "topic" | "format" | "audience" | "positioning";
+  opportunity: string;
+  demand_level: "high" | "medium" | "low";
+  current_supply: "none" | "low" | "moderate";
+  difficulty: "easy" | "medium" | "hard";
+}
+
+export interface TrendRadarItem {
+  topic: string;
+  status: "emerging" | "peaking" | "declining";
+  window_estimate: string;
+  source_platform: string;
+  relevance: string;
+}
+
+// ============================================
+// USER INTELLIGENCE
+// ============================================
+
+export interface CredibilityAudit {
+  credentials: string[];
+  quantifiable_results: string[];
+  unique_experiences: string[];
+  superpower: string;
+  credibility_gaps: Array<{ area: string; recommendation: string }>;
+}
+
+export interface PositioningGap {
+  current_perception: string;
+  target_perception: string;
+  mismatches: Array<{ gap: string; fix: string }>;
+  overlap_with_competitors: string[];
+  unique_angles: string[];
+}
+
+// ============================================
+// BRAND IDENTITY & STRATEGY EXTRAS
+// ============================================
+
+export interface BrandIdentity {
+  color_palette: { primary: string; secondary: string; accent: string; background: string };
+  typography: { headline_font: string; body_font: string; rationale: string };
+  visual_style: string;
+  visual_rationale: string;
+  carousel_guidelines: string;
+  profile_direction: string;
+}
+
+export interface AntiPlaybook {
+  topics_to_avoid: Array<{ topic: string; reason: string; alternative: string }>;
+  formats_to_avoid: Array<{ format: string; reason: string }>;
+  tactics_to_avoid: Array<{ tactic: string; reason: string }>;
+  tone_guardrails: string[];
+}
+
+export interface ContentPsychologyFramework {
+  primary_emotion: string;
+  emotional_rotation: Array<{ emotion: string; when_to_use: string; example_hook: string }>;
+  trust_sequence: Array<{ stage: string; content_type: string; goal: string }>;
+  approved_triggers: Array<{ trigger: string; how_to_use: string; example: string }>;
+  polarization_level: string;
+}
+
+// ============================================
+// COMPETITOR DEEP DIVE EXTRAS
+// ============================================
+
+export interface HookMechanics {
+  top_hook_types: Array<{ type: string; example: string; effectiveness: string }>;
+  cta_patterns: Array<{ type: string; example: string }>;
+  psychological_triggers: string[];
+}
+
+export interface PositioningIdentity {
+  archetype: string;
+  implicit_promise: string;
+  tone_spectrum: { formal_casual: number; humble_confident: number; educational_entertaining: number };
+  personal_vs_professional: string;
+}
+
+export interface CompetitorPsychology {
+  dominant_emotion: string;
+  emotional_range: string[];
+  trust_building_pattern: string;
+  community_health: string;
+}
+
+// ============================================
+// VISUAL STRATEGY (competitor visual deep dive)
+// ============================================
+
+export interface VisualStrategy {
+  dominant_colors: string[];
+  image_style: string;
+  carousel_structure: string;
+  visual_branding_consistency: string;
+  video_style: string;
+  visual_hooks: string[];
+  brand_recognition_elements: string[];
+}
+
+// ============================================
+// PLATFORM-SPECIFIC PLAYBOOK
+// ============================================
+
+export interface PlatformPlaybookEntry {
+  name: string;
+  priority: "primary" | "secondary" | "experimental";
+  content_adaptation: string;
+  format_mix: Record<string, string>;
+  posting_frequency: string;
+  best_times: string;
+  tone_adjustment: string;
+  repurpose_strategy: string;
+  growth_tactics: string[];
+  metrics_to_track: string[];
+}
+
+export interface PlatformPlaybook {
+  platforms: PlatformPlaybookEntry[];
+  cross_platform_strategy: string;
+  repurpose_workflow: Array<{
+    source_platform: string;
+    target_platform: string;
+    transformation: string;
+  }>;
+  platform_synergies: string[];
+}
+
+// ============================================
+// FULL STRATEGY DOC (stored in profile)
+// ============================================
+
+export interface FullStrategyDoc {
+  positioning: PositioningDoc;
+  market_intelligence: {
+    market_sizing: MarketSizing;
+    platform_distribution: PlatformDistribution;
+    audience_portrait: AudiencePortrait;
+    market_gaps: MarketGap[];
+    trend_radar: TrendRadarItem[];
+  } | null;
+  user_intelligence: {
+    credibility: CredibilityAudit;
+    positioning_gaps: PositioningGap;
+  } | null;
+  brand_identity: BrandIdentity | null;
+  anti_playbook: AntiPlaybook | null;
+  content_psychology: ContentPsychologyFramework | null;
+  platform_playbook: PlatformPlaybook | null;
+}
+
+// ============================================
 // AI RESPONSE TYPES
 // ============================================
 
-export interface ProfileAnalysis {
+export interface ProfileAnalysisLegacy {
   current_positioning: string;
   strengths: string[];
   gaps: string[];
@@ -375,6 +579,60 @@ export interface ProfileAnalysis {
   audience_signals: string;
   voice_assessment: string;
   recommendations: string[];
+}
+
+export interface ProfileDeepAnalysis {
+  scorecard: {
+    overall_score: number;
+    focus_areas: Array<{
+      name: string;
+      current_score: number;
+      target_score: number;
+    }>;
+  };
+  headline_analysis: {
+    current_headline: string;
+    whats_working: string[];
+    gaps: string[];
+    suggested_headlines: string[];
+  };
+  about_analysis: {
+    whats_working: string[];
+    gaps: string[];
+    updated_summary: string;
+  };
+  content_quality: {
+    score: number;
+    whats_working: string[];
+    where_it_falls_short: string[];
+    key_insight: string;
+  };
+  thought_leadership: {
+    whats_working: string[];
+    whats_missing: string[];
+    current_level: string;
+    target_level: string;
+    recommendation: string;
+  };
+  brand_consistency: {
+    current_state: string[];
+    strengths: string[];
+    gaps: string[];
+    recommendation: string;
+  };
+  profile_completeness: {
+    photo_assessment: string;
+    banner_analysis: {
+      whats_working: string[];
+      gaps: string[];
+      suggested_banners: string[];
+    };
+    featured_section: string;
+    experience_analysis: {
+      strengths: string[];
+      improvements: string[];
+    };
+  };
 }
 
 export interface CompetitorLandscape {
